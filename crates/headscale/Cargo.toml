@@ -1,0 +1,28 @@
+[package]
+name = "headscale"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "headscale-rs binary: `headscale serve` and the management CLI"
+
+[[bin]]
+name = "headscale"
+path = "src/main.rs"
+
+[dependencies]
+headscale-core.workspace = true
+headscale-db.workspace = true
+headscale-noise.workspace = true
+headscale-derp.workspace = true
+headscale-control.workspace = true
+clap.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+chrono.workspace = true
+base64.workspace = true
+reqwest.workspace = true
+ipnet.workspace = true

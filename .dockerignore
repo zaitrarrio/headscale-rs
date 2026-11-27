@@ -1,0 +1,11 @@
+# Keep the build context small: only the release binary + Docker files
+# are needed (the image is COPY-only — see Dockerfile).
+# NOTE: you cannot re-include a file under an excluded directory, so
+# target/ is excluded one level at a time.
+target/*
+!target/release/
+target/release/*
+!target/release/headscale
+cloudflare/node_modules
+cloudflare/.wrangler
+.git

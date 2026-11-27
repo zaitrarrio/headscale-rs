@@ -1,0 +1,23 @@
+services:
+  headscale:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: headscale-rs
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      # STUN (only when derp.server.enabled in config.yaml)
+      - "3478:3478/udp"
+    volumes:
+      - ./config.yaml:/var/lib/headscale/config.yaml:ro
+      - headscale-data:/var/lib/headscale
+    command: ["serve", "--config", "/var/lib/headscale/config.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  headscale-data:

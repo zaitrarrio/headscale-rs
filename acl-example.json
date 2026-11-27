@@ -1,0 +1,46 @@
+{
+  // Example ACL policy (HuJSON: JSON with // and /* */ comments and
+  // trailing commas). See README for the policy model.
+  // Groups: named sets of users.
+  "groups": {
+    "group:admin": ["alice"],
+    "group:eng": ["alice", "bob"],
+  },
+
+  // Hosts: names that resolve to an IP or CIDR in ACLs.
+  "hosts": {
+    "db": "100.64.0.10",
+    "office": "10.0.0.0/8",
+  },
+
+  // Access rules, first match wins. "src" selects who, "dst" selects
+  // where:ports ("host:port", ports may be *, a list, or a range).
+  "acls": [
+    // Admins can reach everything.
+    { "action": "accept", "src": ["group:admin"], "dst": ["*:*"] },
+    // Engineers can reach each other and the DB on its port.
+    { "action": "accept", "src": ["group:eng"], "dst": ["group:eng:*", "db:5432"] },
+    // Everyone can use the office network on web ports.
+    { "action": "accept", "src": ["*"], "dst": ["office:80,443"] },
+  ],
+
+  // SSH rules (accepted but not enforced by the control plane yet).
+  "ssh": [
+    { "action": "accept", "src": ["group:admin"], "dst": ["*"], "users": ["root"] },
+  ],
+
+  // Who may use a tag (tagOwners) — nodes tagged tag:server need an
+  // owner listed here.
+  "tagOwners": {
+    "tag:server": ["group:admin"],
+    "tag:db": ["alice"],
+  },
+
+  // Route auto-approval: users who may approve a route without review.
+  "autoApprovers": {
+    "routes": {
+      "10.0.0.0/8": ["group:admin"],
+    },
+    "exitNode": ["alice"],
+  },
+}

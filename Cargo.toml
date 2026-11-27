@@ -1,0 +1,57 @@
+[workspace]
+members = [
+    "crates/headscale-core",
+    "crates/headscale-db",
+    "crates/headscale-noise",
+    "crates/headscale-derp",
+    "crates/headscale-control",
+    "crates/headscale",
+    "crates/headscale-client",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+version = "0.27.0"
+license = "BSD-3-Clause"
+authors = ["headscale-rs contributors"]
+
+[workspace.dependencies]
+tokio = { version = "1.53", features = ["full"] }
+axum = { version = "0.8.9", features = ["json", "form", "query", "http1", "http2", "tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+rusqlite = { version = "0.37", features = ["bundled"] }
+clap = { version = "4.6", features = ["derive"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+ipnet = "2.12"
+x25519-dalek = { version = "2.0.1", features = ["static_secrets"] }
+curve25519-dalek = "4.1.3"
+chacha20poly1305 = "0.10.1"
+blake2 = "0.10.6"
+base64 = "0.22"
+hex = "0.4"
+rand = "0.8"
+sha2 = "0.10"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+tokio-tungstenite = "0.28"
+regex = "1"
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+tempfile = "3.27"
+thiserror = "2"
+bytes = "1"
+futures = "0.3"
+tower = "0.5"
+tokio-stream = "0.1"
+hmac = "0.12"
+
+headscale-core = { path = "crates/headscale-core" }
+headscale-db = { path = "crates/headscale-db" }
+headscale-noise = { path = "crates/headscale-noise" }
+headscale-derp = { path = "crates/headscale-derp" }
+headscale-control = { path = "crates/headscale-control" }

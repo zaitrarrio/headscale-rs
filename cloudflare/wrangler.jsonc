@@ -1,0 +1,137 @@
+// wrangler.jsonc — headscale-rs on Cloudflare Containers.
+//
+// WHAT THIS IS
+//   A thin Worker ("headscale-rs") that fronts ONE long-lived container
+//   running the headscale-rs control plane. The Worker terminates TLS at
+//   the edge and proxies every request to the container's TCP 8080.
+//
+//   Containers are Durable-Object-backed: the container class
+//   (HeadscaleContainer, src/index.ts) is bound as a Durable Object and
+//   the Worker routes to a single named instance ("headscale").
+//
+// STATUS: DEPLOYED 2026-11-27 to headscale.gia.sh (Maximal account,
+// 0cd06fd37ee4e07de370821cb3852a8a) by user direction. See README.md
+// for the live verification record.
+//
+// ACCOUNT / DOMAIN PLACEHOLDERS
+//   - `account_id` is deliberately OMITTED: deploy.sh supplies it via
+//     the CLOUDFLARE_ACCOUNT_ID environment variable. Do not paste a
+//     real account ID into this file.
+//   - `HEADSCALE_SERVER_URL` below is a placeholder. deploy.sh overrides
+//     it at deploy time with `--var HEADSCALE_SERVER_URL:https://<domain>`.
+//   - The custom-domain route is NOT in this file: deploy.sh attaches it
+//     with `--route "<domain>/*"`. Until then the Worker is reachable on
+//     its *.workers.dev URL (workers_dev defaults to true), which is the
+//     intended pre-DNS verification path.
+//
+// IMAGE
+//   `image` is a REGISTRY REFERENCE, not a Dockerfile path.
+//   deploy.sh builds the image locally (`docker build`, COPY-only)
+//   and pushes it to the Cloudflare managed registry first
+//   (`wrangler containers push`); `wrangler deploy` then uses the
+//   pushed image directly. Deliberate: wrangler's own Dockerfile
+//   build shells out to `docker build --load`, which needs the
+//   buildx plugin this machine does not have (verified 2026-11-27:
+//   "unknown flag: --load", exit 125). Do NOT switch this back to
+//   "../Dockerfile" without buildx installed. Re-deploy after a code
+//   change = re-run deploy.sh (rebuild + push + deploy).
+//   Pushed 2026-11-27: sha256:56fae8f9ec7185b6dd41cc8c1c49317d4b583464722197bc193fd1c106260d36
+//
+// VOLUMES / PERSISTENT DISK — THERE IS NO SUCH FIELD
+//   Checked against wrangler 4.169.0's bundled config-schema.json:
+//   ContainerApp allows exactly: name, max_instances, image, images,
+//   image_build_context, image_vars, class_name, observability,
+//   scheduling_policy, instance_type, constraints, authorized_keys, ssh,
+//   trusted_user_ca_keys, rollout_* — additionalProperties is false.
+//   There is NO volume / mount / persistent-disk field, so none is
+//   invented here. The container disk (8 GiB on standard-1) is
+//   EPHEMERAL: it is wiped when the instance stops. SQLite persistence
+//   is therefore handled OUTSIDE wrangler config — see README.md
+//   ("SQLite persistence") for the R2 backup/restore procedure.
+//   max_instances is 1 on purpose: SQLite is a single-writer local
+//   file; two container instances would diverge state.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "headscale-rs",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-27",
+
+	// Worker-level observability (request logs/traces for the proxy).
+	"observability": {
+		"enabled": true
+	},
+
+	// Worker env vars. These land in the WORKER's environment, not the
+	// container's: src/index.ts forwards them into the container via
+	// `this.envVars` (Worker vars/secrets never reach a container unless
+	// the Container class passes them). Secrets (OIDC client secret, API
+	// keys, R2 S3 credentials) must NEVER go here — set them with
+	// `cf-wrangler secret put NAME` and forward them the same way.
+	"vars": {
+		// Config file baked/rendered inside the image (see
+		// DOCKERFILE-NOTES.md: the entrypoint renders config.yaml from a
+		// template, honouring HEADSCALE_SERVER_URL).
+		"HEADSCALE_CONFIG": "/var/lib/headscale/config.yaml",
+		// What the binary binds inside the container. Must be 0.0.0.0,
+		// not 127.0.0.1: the Worker reaches the container over its own
+		// network namespace, not loopback.
+		"HEADSCALE_LISTEN_ADDR": "0.0.0.0:8080",
+		// PLACEHOLDER — deploy.sh overrides this with --var at deploy
+		// time. Must be the public https URL clients use, because
+		// server_url is baked into OIDC redirect URIs and the login
+		// page (see crates/headscale-control/src/oidc.rs).
+		"HEADSCALE_SERVER_URL": "https://headscale.REPLACE-ME.example.com"
+	},
+
+	"containers": [
+		{
+			"class_name": "HeadscaleContainer",
+			"image": "registry.cloudflare.com/0cd06fd37ee4e07de370821cb3852a8a/headscale-rs@sha256:16a82c52ca74459f082a33b5b264d4fa6fb9b6183f97c5920268fe776b821096",
+			// 1/2 vCPU, 4 GiB RAM, 8 GiB ephemeral disk. `basic`
+			// (1/4 vCPU, 1 GiB, 4 GiB) is enough for a small tailnet;
+			// `lite` is too small once SQLite + DERP are in play.
+			"instance_type": "standard-1",
+			// MUST stay 1: one SQLite writer, one source of truth.
+			"max_instances": 1,
+			"observability": {
+				"enabled": true,
+				"logs": {
+					"enabled": true
+				}
+			}
+		}
+	],
+
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "HEADSCALE_CONTAINER",
+				"class_name": "HeadscaleContainer"
+			}
+		]
+	},
+
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["HeadscaleContainer"]
+		}
+	]
+
+	// Custom domain (attach at deploy time, not here):
+	//   deploy.sh --domain headscale.example.com --confirm ...
+	// passes `--route "headscale.example.com/*"` to `wrangler deploy`.
+	// Equivalent static form, once the domain's zone is on Cloudflare:
+	//   "routes": [
+	//     { "pattern": "headscale.example.com/*", "custom_domain": true }
+	//   ]
+	//
+	// R2 backup bucket (add ONLY after the bucket exists — deploy fails
+	// if the bucket does not):
+	//   "r2_buckets": [
+	//     { "binding": "HEADSCALE_BACKUP", "bucket_name": "headscale-rs-backup" }
+	//   ]
+	// Note: an R2 binding binds to the WORKER, not the container. The
+	// container itself talks to R2 over S3 with credentials from
+	// secrets — see README.md ("SQLite persistence").
+}

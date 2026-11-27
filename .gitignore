@@ -1,0 +1,30 @@
+# Build artefacts
+/target/
+
+# Runtime state (never commit keys or databases)
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.key
+private.key
+noise_private.key
+db.sqlite
+config.yaml
+.env
+# EXCEPTION: docker/seed.sqlite IS committed deliberately. It is the
+# first-start bootstrap DB and holds exactly one API key as a SHA-256
+# hash (prefix hskey-ecbbae) — no plaintext credential, no users,
+# no nodes, no pre-auth keys. The Dockerfile COPYs it into the image;
+# without this negation a fresh checkout cannot build the image.
+!docker/seed.sqlite
+
+# Editor / OS noise
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# JS tooling (Cloudflare Worker)
+**/node_modules/
+cloudflare/.wrangler/

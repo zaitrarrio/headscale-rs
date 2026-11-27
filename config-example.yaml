@@ -1,0 +1,105 @@
+# headscale-rs example config — every field of `Config`.
+# Copy to config.yaml and edit server_url at minimum.
+# Paths are resolved relative to this file's directory.
+
+# Public URL of this server, as clients see it.
+server_url: http://127.0.0.1:8080
+
+# Address the HTTP control plane listens on.
+listen_addr: 0.0.0.0:8080
+
+# Prometheus metrics are served on the same listener at /metrics;
+# this address is kept for upstream compatibility (unused for now).
+metrics_listen_addr: 127.0.0.1:9090
+
+# gRPC is configured but NOT implemented in this port (see README).
+grpc_listen_addr: 127.0.0.1:50443
+
+# Server node key (also the machine key). Generated on first start
+# as `privkey:<base64>` with 0600 permissions when missing.
+private_key_path: private.key
+
+noise:
+  # Noise static key for /ts2021. Generated on first start when missing.
+  private_key_path: noise_private.key
+
+# Tailnet IP prefixes (v4 + v6). Sequential allocation, seeded from the DB.
+ip_prefixes:
+  - 100.64.0.0/10
+  - fd7a:115c:a1e0::/48
+
+# Alternative form (wins over ip_prefixes when set):
+# prefixes:
+#   v4: 100.64.0.0/10
+#   v6: fd7a:115c:a1e0::/48
+#   allocation: sequential
+
+derp:
+  server:
+    # Embedded DERP relay + STUN. When enabled, a local region is added
+    # to the DERP map served to clients and STUN listens on stun_listen_addr.
+    enabled: false
+    region_id: 999
+    region_code: headscale
+    region_name: Headscale Embedded DERP
+    stun_listen_addr: 0.0.0.0:3478
+  # Remote DERP maps to fetch (first URL, 5s timeout; embedded default on failure).
+  urls:
+    - https://controlplane.tailscale.com/derpmap/default
+  # Local DERP map files (merged over the embedded default).
+  paths: []
+  auto_update_enabled: true
+  update_frequency: 24h
+
+database:
+  type: sqlite
+  sqlite:
+    path: db.sqlite
+  # Postgres is parsed but NOT implemented in this port (SQLite only).
+  postgres:
+    host: localhost
+    port: 5432
+    name: headscale
+    user: headscale
+    pass: ""
+    max_open_conns: 10
+
+dns:
+  magic_dns: true
+  base_domain: example.com
+  nameservers: []
+  extra_records: []
+  override_local_dns: true
+
+policy:
+  mode: file
+  # HuJSON policy file (see acl-example.json). Empty = no policy
+  # (same-user peers only; no packet filter).
+  path: ""
+
+log:
+  level: info
+  format: text
+
+oidc:
+  # Empty issuer/client_id = OIDC disabled (GET /machine/oidc -> 501).
+  issuer: ""
+  client_id: ""
+  client_secret: ""
+  scope:
+    - openid
+    - profile
+    - email
+  extra_params: {}
+  allowed_domains: []
+  allowed_users: []
+  allowed_groups: []
+  strip_email_domain: false
+
+ephemeral_node_inactivity_timeout: 30m
+disable_check_updates: true
+
+# TLS is not terminated by this server; put it behind a reverse proxy
+# or a TLS-terminating load balancer.
+# tls_cert_path: ""
+# tls_key_path: ""

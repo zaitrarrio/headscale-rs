@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@cloudflare/containers": "^0.3.7"
+  },
+  "description": "Cloudflare Worker fronting the headscale-rs control-plane container (see README.md). NOT YET DEPLOYED.",
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  },
+  "name": "headscale-rs-cloudflare",
+  "private": true,
+  "scripts": {
+    "deploy": "./deploy.sh --help",
+    "types": "wrangler types"
+  },
+  "version": "0.1.0"
+}

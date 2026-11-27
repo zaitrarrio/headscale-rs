@@ -1,0 +1,20 @@
+[package]
+name = "headscale-noise"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Noise IK (TS2021) handshake and transport for headscale-rs, implemented by hand (no snow crate)"
+
+[dependencies]
+headscale-core.workspace = true
+chacha20poly1305.workspace = true
+blake2.workspace = true
+x25519-dalek.workspace = true
+rand.workspace = true
+anyhow.workspace = true
+thiserror.workspace = true
+bytes.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
